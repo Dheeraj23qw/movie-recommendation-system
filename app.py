@@ -1,0 +1,185 @@
+"""Streamlit Web Application: Content-Based Movie Recommendation Engine."""
+
+import os
+import sys
+import pandas as pd
+import numpy as np
+import streamlit as st
+import plotly.express as px
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "src")))
+
+from recommender import get_recommendations, load_recommender_assets
+
+st.set_page_config(
+    page_title="Movie Recommendation Engine",
+    page_icon="🎬",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+st.markdown("""
+<style>
+    .main-header {
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: #1E293B;
+        margin-bottom: 0.2rem;
+    }
+    .sub-header {
+        font-size: 1.05rem;
+        color: #64748B;
+        margin-bottom: 1.5rem;
+    }
+    .movie-card {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        padding: 1.2rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        transition: transform 0.2s;
+    }
+    .movie-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+    }
+    .match-badge {
+        background-color: #EEF2FF;
+        color: #4F46E5;
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 4px 10px;
+        border-radius: 20px;
+        border: 1px solid #C7D2FE;
+    }
+    .genre-tag {
+        background-color: #F1F5F9;
+        color: #475569;
+        font-size: 0.8rem;
+        padding: 3px 8px;
+        border-radius: 6px;
+        margin-right: 4px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+def main():
+    st.markdown('<div class="main-header">🎬 Content-Based Movie Recommendation Engine</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header">Personalized Discovery via TF-IDF Vectorization & Cosine Similarity</div>', unsafe_allow_html=True)
+
+    try:
+        movies_df, sim_matrix = load_recommender_assets()
+    except Exception as e:
+        st.error(f"⚠️ Error loading movies corpus: {e}")
+        st.stop()
+
+    movie_titles = sorted(movies_df["title"].unique().tolist())
+
+    st.sidebar.header("🎯 Movie Selection")
+    
+    selected_preset = st.sidebar.selectbox(
+        "Quick Showcase Titles",
+        ["Interstellar", "Inception", "The Godfather", "The Dark Knight", "The Matrix", "Toy Story", "Spirited Away", "Saving Private Ryan", "Pulp Fiction", "Dune: Part Two", "Whiplash", "Get Out", "Parasite", "Everything Everywhere All at Once"]
+    )
+    
+    selected_movie = st.sidebar.selectbox(
+        "Or Search Any Movie in Corpus",
+        movie_titles,
+        index=movie_titles.index(selected_preset) if selected_preset in movie_titles else 0
+    )
+
+    top_n = st.sidebar.slider("Number of Recommendations", min_value=3, max_value=10, value=5)
+
+    tab1, tab2 = st.tabs(["🍿 Movie Recommendations", "🧠 NLP & Recommendation Engine Mechanics"])
+
+    with tab1:
+        results = get_recommendations(selected_movie, top_n=top_n)
+        
+        if results["status"] == "success":
+            query_info = results["query_details"]
+            
+            # Highlight selected movie banner
+            with st.container():
+                st.markdown(f"### 🌟 Selected Movie: **{query_info['title']}** ({query_info.get('year', '')})")
+                col_q1, col_q2, col_q3 = st.columns([1.5, 2, 3])
+                with col_q1:
+                    st.write(f"⭐ **Rating:** {query_info.get('vote_average', 8.0)} / 10")
+                    st.write(f"🎬 **Director:** {query_info.get('director', 'N/A')}")
+                with col_q2:
+                    genres_list = str(query_info.get('genres', '')).split()
+                    st.write("**Genres:** " + ", ".join(genres_list))
+                    cast_str = str(query_info.get('cast', ''))
+                    # Show first ~4 actors (names are space-separated, take first 8 words as ~4 names)
+                    cast_words = cast_str.split()
+                    cast_display = []
+                    i = 0
+                    while i < len(cast_words) - 1 and len(cast_display) < 4:
+                        cast_display.append(f"{cast_words[i]} {cast_words[i+1]}")
+                        i += 2
+                    st.write(f"🎭 **Cast:** {', '.join(cast_display)}")
+                with col_q3:
+                    st.caption(f"**Synopsis:** {query_info.get('overview', '')}")
+
+            st.divider()
+            st.subheader(f"✨ Top {top_n} Recommendations for Fans of '{selected_movie}'")
+
+            recs = results["recommendations"]
+            for idx, rec in enumerate(recs, 1):
+                col_r1, col_r2, col_r3 = st.columns([0.6, 2.8, 1.2])
+                with col_r1:
+                    st.markdown(f"<h2 style='color:#3B82F6; margin:0;'>#{idx}</h2>", unsafe_allow_html=True)
+                with col_r2:
+                    st.markdown(f"#### **{rec['title']}** ({rec.get('year', '')})")
+                    genres = str(rec.get('genres', '')).split()
+                    genre_badges = "".join([f"<span class='genre-tag'>{g}</span>" for g in genres])
+                    st.markdown(genre_badges, unsafe_allow_html=True)
+                    st.markdown(f"<p style='margin-top:6px; color:#475569; font-size:0.95rem;'>{rec.get('overview', '')}</p>", unsafe_allow_html=True)
+                    st.caption(f"🎬 **Director:** {rec.get('director', 'N/A')} | 🎭 **Cast:** {rec.get('cast', 'N/A')}")
+                with col_r3:
+                    st.markdown(f"<span class='match-badge'>🎯 {rec.get('similarity_pct', 'N/A')} Match</span>", unsafe_allow_html=True)
+                    st.metric("Rating", f"⭐ {rec.get('vote_average', 7.5)}/10")
+                st.markdown("<hr style='margin: 0.8rem 0; border: none; border-top: 1px solid #F1F5F9;'>", unsafe_allow_html=True)
+        else:
+            st.warning(f"⚠️ {results.get('message', 'Movie not found in corpus.')}")
+            if results.get("recommendations"):
+                st.subheader("💡 You might also like:")
+                for rec in results["recommendations"]:
+                    st.write(f"- **{rec['title']}** ({rec.get('year', '')}) — {rec.get('genres', '')}")
+
+    with tab2:
+        st.subheader("🔍 How the Content-Based Filtering Works")
+        st.markdown("""
+        Our recommendation engine calculates cosine proximity across multidimensional semantic metadata vectors:
+        
+        1. **Metadata Soup Assembly**:
+           $$\\text{Soup} = 2 \\times \\text{Genres} + 2 \\times \\text{Director} + \\text{Cast} + \\text{Keywords} + \\text{Overview}$$
+        2. **TF-IDF Vectorization**:
+           $$\\text{TF-IDF}(t, d, D) = \\text{TF}(t, d) \\times \\log\\left(\\frac{|D|}{1 + |\\{d \\in D : t \\in d\\}|}\\right)$$
+        3. **Cosine Similarity Matrix**:
+           $$\\text{Similarity}(u, v) = \\frac{\\mathbf{u} \\cdot \\mathbf{v}}{\\|\\mathbf{u}\\| \\|\\mathbf{v}\\|}$$
+        """)
+        
+        # Interactive Similarity Bar Chart
+        if results["status"] == "success":
+            rec_df = pd.DataFrame(results["recommendations"])
+            if not rec_df.empty and "similarity_score" in rec_df.columns:
+                fig = px.bar(
+                    rec_df.sort_values(by="similarity_score", ascending=True),
+                    x="similarity_score",
+                    y="title",
+                    orientation="h",
+                    title=f"Cosine Similarity Proximity to '{selected_movie}'",
+                    labels={"similarity_score": "Cosine Similarity", "title": "Movie Title"},
+                    color="similarity_score",
+                    color_continuous_scale="Viridis"
+                )
+                fig.update_layout(height=350, showlegend=False)
+                st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Select a movie from the corpus to see similarity analysis.")
+
+
+if __name__ == "__main__":
+    main()
