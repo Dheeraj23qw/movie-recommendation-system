@@ -7,7 +7,7 @@
 
 > An intelligent Content-Based Movie Recommendation System leveraging NLP feature engineering, TF-IDF vectorization, Cosine Similarity matrix indexing, and an interactive Streamlit UI across an enriched corpus of 110+ iconic titles.
 
-📖 **[Read the Pro Concepts & Technical Interview Guide](./CONCEPTS_AND_INTERVIEW_GUIDE.md)** for vector space models, TF-IDF mathematics, cosine geometry, and top 10 interview Q&A.
+📑 **[Technical Architecture & System Specification](./docs/ARCHITECTURE.md)**: Deep dive into vector space models, TF-IDF mathematics, cosine geometry, and engineering tradeoffs.
 
 ---
 
