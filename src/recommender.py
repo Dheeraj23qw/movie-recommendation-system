@@ -4,13 +4,12 @@ import os
 import sys
 import joblib
 import pandas as pd
-import numpy as np
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from data_loader import load_raw_movies_data, clean_and_prepare_movies
-from preprocessor import compute_tfidf_similarity_matrix, clean_text
+from preprocessor import compute_tfidf_similarity_matrix
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS_DIR = os.path.join(PROJECT_ROOT, "models")
@@ -72,7 +71,7 @@ def get_recommendations(movie_title: str, top_n: int = 5) -> Dict[str, Any]:
         }
         
     idx = match.index[0]
-    matched_movie = movies_df.loc[idx].to_dict()
+    matched_movie = movies_df.iloc[idx].to_dict()
     
     # Get pairwise similarity scores for this movie
     sim_scores = list(enumerate(sim_matrix[idx]))
@@ -80,13 +79,14 @@ def get_recommendations(movie_title: str, top_n: int = 5) -> Dict[str, Any]:
     # Sort descending by similarity score
     sim_scores = sorted(sim_scores, key=lambda x: x[1], reverse=True)
     
-    # Skip index 0 (the movie itself)
-    top_indices = [i for i, score in sim_scores[1:top_n + 1]]
-    scores = [float(score) for i, score in sim_scores[1:top_n + 1]]
+    # Explicitly exclude the query movie instead of assuming it's at index 0
+    sim_scores = [s for s in sim_scores if s[0] != idx]
+    top_indices = [i for i, score in sim_scores[:top_n]]
+    scores = [float(score) for i, score in sim_scores[:top_n]]
     
     recs = []
     for i, rank_idx in enumerate(top_indices):
-        m = movies_df.loc[rank_idx].to_dict()
+        m = movies_df.iloc[rank_idx].to_dict()
         m["similarity_score"] = round(scores[i], 3)
         m["similarity_pct"] = f"{scores[i] * 100:.1f}%"
         recs.append(m)

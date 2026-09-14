@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.4%2B-orange.svg)](https://scikit-learn.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.30%2B-FF4B4B.svg)](https://streamlit.io/)
-[![Status](https://img.shields.io/badge/Status-Completed-success.svg)]()
+[![Status](https://img.shields.io/badge/Status-Completed-success.svg)](https://github.com/Dheeraj23qw/movie-recommendation-system)
 
 > An intelligent Content-Based Movie Recommendation System leveraging NLP feature engineering, TF-IDF vectorization, Cosine Similarity matrix indexing, and an interactive Streamlit UI across an enriched corpus of 110+ iconic titles.
 

@@ -3,7 +3,6 @@
 import os
 import sys
 import pandas as pd
-import numpy as np
 import streamlit as st
 import plotly.express as px
 
@@ -11,12 +10,19 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "src")))
 
 from recommender import get_recommendations, load_recommender_assets
 
-st.set_page_config(
-    page_title="Movie Recommendation Engine",
-    page_icon="🎬",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+try:
+    st.set_page_config(
+        page_title="Movie Recommendation Engine",
+        page_icon="🎬",
+        layout="wide",
+        initial_sidebar_state="expanded"
+    )
+except Exception:
+    pass
+
+@st.cache_resource
+def get_recommender_assets():
+    return load_recommender_assets()
 
 st.markdown("""
 <style>
@@ -70,7 +76,7 @@ def main():
     st.markdown('<div class="sub-header">Personalized Discovery via TF-IDF Vectorization & Cosine Similarity</div>', unsafe_allow_html=True)
 
     try:
-        movies_df, sim_matrix = load_recommender_assets()
+        movies_df, sim_matrix = get_recommender_assets()
     except Exception as e:
         st.error(f"⚠️ Error loading movies corpus: {e}")
         st.stop()
@@ -111,14 +117,8 @@ def main():
                     genres_list = str(query_info.get('genres', '')).split()
                     st.write("**Genres:** " + ", ".join(genres_list))
                     cast_str = str(query_info.get('cast', ''))
-                    # Show first ~4 actors (names are space-separated, take first 8 words as ~4 names)
-                    cast_words = cast_str.split()
-                    cast_display = []
-                    i = 0
-                    while i < len(cast_words) - 1 and len(cast_display) < 4:
-                        cast_display.append(f"{cast_words[i]} {cast_words[i+1]}")
-                        i += 2
-                    st.write(f"🎭 **Cast:** {', '.join(cast_display)}")
+                    cast_names = [name.strip() for name in cast_str.split(',') if name.strip()]
+                    st.write(f"🎭 **Cast:** {', '.join(cast_names[:4])}")
                 with col_q3:
                     st.caption(f"**Synopsis:** {query_info.get('overview', '')}")
 
@@ -127,20 +127,30 @@ def main():
 
             recs = results["recommendations"]
             for idx, rec in enumerate(recs, 1):
-                col_r1, col_r2, col_r3 = st.columns([0.6, 2.8, 1.2])
-                with col_r1:
-                    st.markdown(f"<h2 style='color:#3B82F6; margin:0;'>#{idx}</h2>", unsafe_allow_html=True)
-                with col_r2:
-                    st.markdown(f"#### **{rec['title']}** ({rec.get('year', '')})")
-                    genres = str(rec.get('genres', '')).split()
-                    genre_badges = "".join([f"<span class='genre-tag'>{g}</span>" for g in genres])
-                    st.markdown(genre_badges, unsafe_allow_html=True)
-                    st.markdown(f"<p style='margin-top:6px; color:#475569; font-size:0.95rem;'>{rec.get('overview', '')}</p>", unsafe_allow_html=True)
-                    st.caption(f"🎬 **Director:** {rec.get('director', 'N/A')} | 🎭 **Cast:** {rec.get('cast', 'N/A')}")
-                with col_r3:
-                    st.markdown(f"<span class='match-badge'>🎯 {rec.get('similarity_pct', 'N/A')} Match</span>", unsafe_allow_html=True)
-                    st.metric("Rating", f"⭐ {rec.get('vote_average', 7.5)}/10")
-                st.markdown("<hr style='margin: 0.8rem 0; border: none; border-top: 1px solid #F1F5F9;'>", unsafe_allow_html=True)
+                genres = str(rec.get('genres', '')).split()
+                genre_badges = "".join([f"<span class='genre-tag'>{g}</span>" for g in genres])
+                
+                card_html = f"""
+                <div class="movie-card">
+                    <div style="display: flex; flex-direction: row; align-items: flex-start; gap: 1rem;">
+                        <div style="flex: 0.6;">
+                            <h2 style='color:#3B82F6; margin:0;'>#{idx}</h2>
+                        </div>
+                        <div style="flex: 2.8;">
+                            <h4 style="margin:0 0 0.5rem 0;"><strong>{rec['title']}</strong> ({rec.get('year', '')})</h4>
+                            <div style="margin-bottom: 0.5rem;">{genre_badges}</div>
+                            <p style='margin-top:6px; color:#475569; font-size:0.95rem;'>{rec.get('overview', '')}</p>
+                            <div style="font-size:0.8rem; color:#64748B;">🎬 <strong>Director:</strong> {rec.get('director', 'N/A')} | 🎭 <strong>Cast:</strong> {rec.get('cast', 'N/A')}</div>
+                        </div>
+                        <div style="flex: 1.2; text-align: right;">
+                            <div style="margin-bottom: 0.5rem;"><span class='match-badge'>🎯 {rec.get('similarity_pct', 'N/A')} Match</span></div>
+                            <div style="font-size: 1.2rem; font-weight: bold; color: #1E293B;">⭐ {rec.get('vote_average', 7.5)}/10</div>
+                            <div style="font-size: 0.8rem; color: #64748B;">Rating</div>
+                        </div>
+                    </div>
+                </div>
+                """
+                st.markdown(card_html, unsafe_allow_html=True)
         else:
             st.warning(f"⚠️ {results.get('message', 'Movie not found in corpus.')}")
             if results.get("recommendations"):
