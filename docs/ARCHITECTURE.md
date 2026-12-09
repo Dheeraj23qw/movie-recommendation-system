@@ -123,10 +123,10 @@ For catalogs scaling beyond $10^5$ items:
 * **Context**: Supporting arbitrary user search queries in `recommender.py`.
 * **Rationale**: `pandas.Series.str.contains()` defaults to `regex=True`. User queries containing parentheses (e.g., `Dune: Part Two (2024)`) or brackets trigger regex syntax compilation errors (`re.error: missing )`). Passing `regex=False` guarantees safe literal substring matching.
 
-### Decision 4: Graceful Degradation & Fallback Strategy
-* **Context**: Handling out-of-vocabulary or unindexed movie queries.
-* **Rationale**: When a queried title has no match in the corpus, the engine avoids blank screens or exceptions. It gracefully intercepts the failure and returns a curated list of critically acclaimed, high-vote-average titles across diverse genres.
+### Decision 4: Explicit Misses Instead of Silent Fallbacks
+* **Context**: Handling unknown or ambiguous movie queries.
+* **Rationale**: Returning top-rated titles for an unknown query looked like a recommendation but was not one. The engine now resolves an exact title first, then a unique substring; otherwise it raises `MovieNotFoundError` with "did you mean" suggestions (substring matches or `difflib` close matches), which the API returns as `404`.
 
 ### Decision 5: Production Latency Budget
 * **Context**: Maintaining responsive autocomplete and recommendation rendering.
-* **Rationale**: Vector matrices and movie metadata are serialized to disk (`similarity_matrix.joblib`, `movies_df.joblib`). Slicing the precomputed matrix takes under 2 milliseconds, providing instant recommendations without re-vectorization overhead during live web traffic.
+* **Rationale**: The sparse, L2-normalised TF-IDF matrix is saved as `tfidf_matrix.npz` and the catalog as `catalog.csv`. A request multiplies the matrix by one row (cosine similarity, O(N)), which stays fast without the dense N × N matrix that grows quadratically with the catalog.
