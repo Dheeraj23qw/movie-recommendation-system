@@ -1,30 +1,26 @@
 """Streamlit Web Application: Content-Based Movie Recommendation Engine."""
 
-import os
-import sys
+import html
+
 import pandas as pd
-import streamlit as st
 import plotly.express as px
+import streamlit as st
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "src")))
-
-from recommender import get_recommendations, load_recommender_assets
+from movie_recommender.recommender import MovieNotFoundError, get_recommendations, load_recommender_assets
 
 try:
-    st.set_page_config(
-        page_title="Movie Recommendation Engine",
-        page_icon="🎬",
-        layout="wide",
-        initial_sidebar_state="expanded"
-    )
+    st.set_page_config(page_title="Movie Recommendation Engine", page_icon="🎬", layout="wide", initial_sidebar_state="expanded")
 except Exception:
     pass
+
 
 @st.cache_resource
 def get_recommender_assets():
     return load_recommender_assets()
 
-st.markdown("""
+
+st.markdown(
+    """
 <style>
     .main-header {
         font-size: 2.2rem;
@@ -68,7 +64,9 @@ st.markdown("""
         margin-right: 4px;
     }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 def main():
@@ -84,16 +82,29 @@ def main():
     movie_titles = sorted(movies_df["title"].unique().tolist())
 
     st.sidebar.header("🎯 Movie Selection")
-    
+
     selected_preset = st.sidebar.selectbox(
         "Quick Showcase Titles",
-        ["Interstellar", "Inception", "The Godfather", "The Dark Knight", "The Matrix", "Toy Story", "Spirited Away", "Saving Private Ryan", "Pulp Fiction", "Dune: Part Two", "Whiplash", "Get Out", "Parasite", "Everything Everywhere All at Once"]
+        [
+            "Interstellar",
+            "Inception",
+            "The Godfather",
+            "The Dark Knight",
+            "The Matrix",
+            "Toy Story",
+            "Spirited Away",
+            "Saving Private Ryan",
+            "Pulp Fiction",
+            "Dune: Part Two",
+            "Whiplash",
+            "Get Out",
+            "Parasite",
+            "Everything Everywhere All at Once",
+        ],
     )
-    
+
     selected_movie = st.sidebar.selectbox(
-        "Or Search Any Movie in Corpus",
-        movie_titles,
-        index=movie_titles.index(selected_preset) if selected_preset in movie_titles else 0
+        "Or Search Any Movie in Corpus", movie_titles, index=movie_titles.index(selected_preset) if selected_preset in movie_titles else 0
     )
 
     top_n = st.sidebar.slider("Number of Recommendations", min_value=3, max_value=10, value=5)
@@ -101,23 +112,26 @@ def main():
     tab1, tab2 = st.tabs(["🍿 Movie Recommendations", "🧠 NLP & Recommendation Engine Mechanics"])
 
     with tab1:
-        results = get_recommendations(selected_movie, top_n=top_n)
-        
+        try:
+            results = get_recommendations(selected_movie, top_n=top_n)
+        except MovieNotFoundError as e:
+            results = {"status": "not_found", "message": str(e)}
+
         if results["status"] == "success":
             query_info = results["query_details"]
-            
+
             # Highlight selected movie banner
             with st.container():
                 st.markdown(f"### 🌟 Selected Movie: **{query_info['title']}** ({query_info.get('year', '')})")
                 col_q1, col_q2, col_q3 = st.columns([1.5, 2, 3])
                 with col_q1:
-                    st.write(f"⭐ **Rating:** {query_info.get('vote_average', 8.0)} / 10")
+                    st.write(f"⭐ **Rating:** {query_info['vote_average'] if query_info.get('vote_average') is not None else '—'} / 10")
                     st.write(f"🎬 **Director:** {query_info.get('director', 'N/A')}")
                 with col_q2:
-                    genres_list = str(query_info.get('genres', '')).split()
+                    genres_list = str(query_info.get("genres", "")).split()
                     st.write("**Genres:** " + ", ".join(genres_list))
-                    cast_str = str(query_info.get('cast', ''))
-                    cast_names = [name.strip() for name in cast_str.split(',') if name.strip()]
+                    cast_str = str(query_info.get("cast", ""))
+                    cast_names = [name.strip() for name in cast_str.split(",") if name.strip()]
                     st.write(f"🎭 **Cast:** {', '.join(cast_names[:4])}")
                 with col_q3:
                     st.caption(f"**Synopsis:** {query_info.get('overview', '')}")
@@ -127,9 +141,11 @@ def main():
 
             recs = results["recommendations"]
             for idx, rec in enumerate(recs, 1):
-                genres = str(rec.get('genres', '')).split()
-                genre_badges = "".join([f"<span class='genre-tag'>{g}</span>" for g in genres])
-                
+                genres = str(rec.get("genres", "")).split()
+                genre_badges = "".join([f"<span class='genre-tag'>{html.escape(g)}</span>" for g in genres])
+                # Escape every corpus field before it goes into raw HTML.
+                rec = {k: html.escape(str(v)) if isinstance(v, str) else v for k, v in rec.items()}
+
                 card_html = f"""
                 <div class="movie-card">
                     <div style="display: flex; flex-direction: row; align-items: flex-start; gap: 1rem;">
@@ -137,14 +153,14 @@ def main():
                             <h2 style='color:#3B82F6; margin:0;'>#{idx}</h2>
                         </div>
                         <div style="flex: 2.8;">
-                            <h4 style="margin:0 0 0.5rem 0;"><strong>{rec['title']}</strong> ({rec.get('year', '')})</h4>
+                            <h4 style="margin:0 0 0.5rem 0;"><strong>{rec["title"]}</strong> ({rec.get("year", "")})</h4>
                             <div style="margin-bottom: 0.5rem;">{genre_badges}</div>
-                            <p style='margin-top:6px; color:#475569; font-size:0.95rem;'>{rec.get('overview', '')}</p>
-                            <div style="font-size:0.8rem; color:#64748B;">🎬 <strong>Director:</strong> {rec.get('director', 'N/A')} | 🎭 <strong>Cast:</strong> {rec.get('cast', 'N/A')}</div>
+                            <p style='margin-top:6px; color:#475569; font-size:0.95rem;'>{rec.get("overview", "")}</p>
+                            <div style="font-size:0.8rem; color:#64748B;">🎬 <strong>Director:</strong> {rec.get("director", "N/A")} | 🎭 <strong>Cast:</strong> {rec.get("cast", "N/A")}</div>
                         </div>
                         <div style="flex: 1.2; text-align: right;">
-                            <div style="margin-bottom: 0.5rem;"><span class='match-badge'>🎯 {rec.get('similarity_pct', 'N/A')} Match</span></div>
-                            <div style="font-size: 1.2rem; font-weight: bold; color: #1E293B;">⭐ {rec.get('vote_average', 7.5)}/10</div>
+                            <div style="margin-bottom: 0.5rem;"><span class='match-badge'>🎯 {rec.get("similarity_pct", "N/A")} Match</span></div>
+                            <div style="font-size: 1.2rem; font-weight: bold; color: #1E293B;">⭐ {rec["vote_average"] if rec.get("vote_average") is not None else "—"}/10</div>
                             <div style="font-size: 0.8rem; color: #64748B;">Rating</div>
                         </div>
                     </div>
@@ -153,10 +169,6 @@ def main():
                 st.markdown(card_html, unsafe_allow_html=True)
         else:
             st.warning(f"⚠️ {results.get('message', 'Movie not found in corpus.')}")
-            if results.get("recommendations"):
-                st.subheader("💡 You might also like:")
-                for rec in results["recommendations"]:
-                    st.write(f"- **{rec['title']}** ({rec.get('year', '')}) — {rec.get('genres', '')}")
 
     with tab2:
         st.subheader("🔍 How the Content-Based Filtering Works")
@@ -170,7 +182,7 @@ def main():
         3. **Cosine Similarity Matrix**:
            $$\\text{Similarity}(u, v) = \\frac{\\mathbf{u} \\cdot \\mathbf{v}}{\\|\\mathbf{u}\\| \\|\\mathbf{v}\\|}$$
         """)
-        
+
         # Interactive Similarity Bar Chart
         if results["status"] == "success":
             rec_df = pd.DataFrame(results["recommendations"])
@@ -183,7 +195,7 @@ def main():
                     title=f"Cosine Similarity Proximity to '{selected_movie}'",
                     labels={"similarity_score": "Cosine Similarity", "title": "Movie Title"},
                     color="similarity_score",
-                    color_continuous_scale="Viridis"
+                    color_continuous_scale="Viridis",
                 )
                 fig.update_layout(height=350, showlegend=False)
                 st.plotly_chart(fig, use_container_width=True)

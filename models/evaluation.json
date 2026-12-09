@@ -1,0 +1,9 @@
+{
+  "k": 5,
+  "movies": 112,
+  "genre_precision_at_k": 0.9821428571428571,
+  "genre_precision_at_k_random": 0.6660714285714285,
+  "same_director_recall_at_k": 0.9811320754716981,
+  "same_director_recall_at_k_random": 0.07547169811320754,
+  "catalog_coverage_at_k": 0.9732142857142857
+}
