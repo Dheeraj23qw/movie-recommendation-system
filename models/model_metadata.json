@@ -1,0 +1,9 @@
+{
+  "model_version": "f1a594251e9e",
+  "corpus_sha256": "a586240eff02c73a31970944dfe5bc7c523bab0a23d893e52c8985096aa6bd3c",
+  "movies": 112,
+  "vocabulary": 5000,
+  "built_at": "2026-12-09T00:24:15+00:00",
+  "python": "3.14.3",
+  "scikit_learn": "1.9.1"
+}
